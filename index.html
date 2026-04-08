@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>WOD Notepad</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Nunito:wght@300;400;600;700;800&family=Roboto+Mono&family=Georgia&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<style>
+:root{
+  --bg:#0d0d0d;--surface:#161616;--surface2:#1e1e1e;--surface3:#262626;
+  --border:#2c2c2c;--border2:#383838;
+  --accent:#d4a843;--accent2:#f0c96a;--accent3:#b8902e;
+  --text:#f0ede8;--text2:#b0a99e;--text3:#7a736b;
+  --danger:#e05252;--success:#52c07a;--info:#5295e0;
+  --shadow:0 4px 24px rgba(0,0,0,.5);
+  --radius:14px;--radius2:10px;--radius3:6px;
+  --font:'Nunito',sans-serif;
+  --editor-font:'Nunito',sans-serif;
+  --editor-size:15px;--editor-color:#f0ede8;
+}
+[data-theme="light"]{--bg:#f4f1eb;--surface:#fff;--surface2:#f9f7f2;--surface3:#ede9e0;--border:#ddd8cc;--border2:#c9c3b5;--text:#2a2520;--text2:#6b6258;--text3:#a09888;--shadow:0 4px 24px rgba(0,0,0,.12);}
+[data-theme="green"]{--bg:#0a1a0f;--surface:#0f2214;--surface2:#132b18;--surface3:#17341e;--border:#1e4226;--border2:#265230;--accent:#4ecb71;--accent2:#72e090;--accent3:#3aad5a;--text:#d4f5dc;--text2:#8ecfa0;--text3:#4e8a60;}
+[data-theme="yellow"]{--bg:#1a1600;--surface:#201b00;--surface2:#282200;--surface3:#302900;--border:#3d3500;--border2:#4d4400;--accent:#f5c400;--accent2:#ffe040;--accent3:#c9a000;--text:#fff8d6;--text2:#c9bb7a;--text3:#8a7d3a;}
+[data-theme="blue"]{--bg:#050d1a;--surface:#08122a;--surface2:#0c1a38;--surface3:#102244;--border:#1a3060;--border2:#1e3c78;--accent:#4a8fe8;--accent2:#6aaaf5;--accent3:#2e72cc;--text:#d6e8ff;--text2:#7aaad4;--text3:#3a6899;}
+[data-theme="purple"]{--bg:#0d0514;--surface:#13082a;--surface2:#180c34;--surface3:#1e103e;--border:#2e1a55;--border2:#3c2270;--accent:#a06ee8;--accent2:#c090ff;--accent3:#7a50c8;--text:#eed6ff;--text2:#a880cc;--text3:#6a4899;}
+[data-theme="red"]{--bg:#140505;--surface:#200808;--surface2:#2a0a0a;--surface3:#340d0d;--border:#501515;--border2:#6a1c1c;--accent:#e85252;--accent2:#ff7070;--accent3:#c83a3a;--text:#ffd6d6;--text2:#cc8888;--text3:#996060;}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;overflow-x:hidden;transition:background .3s,color .3s}
+#topbar{position:fixed;top:0;left:0;right:0;height:58px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 16px;gap:10px;z-index:100;box-shadow:var(--shadow);}
+#topbar .logo{font-family:'Playfair Display',serif;font-size:1.25rem;font-weight:900;color:var(--accent);flex:1;white-space:nowrap}
+#topbar .logo span{font-size:.7rem;font-weight:400;color:var(--text3);display:block;line-height:1}
+.icon-btn{width:38px;height:38px;border-radius:50%;border:none;background:var(--surface2);color:var(--text2);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:1.1rem;transition:all .2s;flex-shrink:0;}
+.icon-btn:hover{background:var(--accent);color:#000}
+#sidebar{position:fixed;top:58px;left:0;width:290px;bottom:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:90;transform:translateX(0);transition:transform .3s cubic-bezier(.4,0,.2,1);}
+#sidebar.hidden{transform:translateX(-100%)}
+#sidebar-header{padding:14px 16px 10px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;}
+#search-box{flex:1;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:8px 12px;color:var(--text);font-size:.85rem;font-family:var(--font);outline:none;transition:border .2s;}
+#search-box:focus{border-color:var(--accent)}
+#search-box::placeholder{color:var(--text3)}
+.new-btn{padding:8px 14px;background:var(--accent);color:#000;border:none;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;font-family:var(--font);transition:all .2s;white-space:nowrap;}
+.new-btn:hover{background:var(--accent2)}
+#notes-list{flex:1;overflow-y:auto;padding:8px}
+#notes-list::-webkit-scrollbar{width:4px}
+#notes-list::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.note-item{border-radius:var(--radius2);padding:12px 14px;margin-bottom:6px;background:var(--surface2);border:1px solid transparent;cursor:pointer;transition:all .2s;position:relative;}
+.note-item:hover{border-color:var(--border2);background:var(--surface3)}
+.note-item.active{border-color:var(--accent);background:var(--surface3)}
+.note-item.pinned::before{content:'📌';position:absolute;top:8px;right:8px;font-size:.75rem;}
+.note-title{font-weight:700;font-size:.9rem;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:20px}
+.note-preview{font-size:.76rem;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note-meta{font-size:.7rem;color:var(--text3);margin-top:4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.note-tag{background:var(--surface3);padding:2px 7px;border-radius:20px;font-size:.65rem}
+.note-actions{display:flex;gap:4px;margin-top:8px;opacity:0;transition:opacity .2s;flex-wrap:wrap;}
+.note-item:hover .note-actions,.note-item.active .note-actions{opacity:1}
+.na-btn{padding:3px 9px;border-radius:6px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);font-size:.72rem;cursor:pointer;font-family:var(--font);transition:all .15s;}
+.na-btn:hover{background:var(--accent);color:#000;border-color:var(--accent)}
+.na-btn.danger:hover{background:var(--danger);border-color:var(--danger);color:#fff}
+#main{margin-left:290px;padding-top:58px;min-height:100vh;display:flex;flex-direction:column;transition:margin .3s;}
+#main.full{margin-left:0}
+#editor-toolbar{background:var(--surface);border-bottom:1px solid var(--border);padding:8px 16px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+.tb-sep{width:1px;height:24px;background:var(--border2);margin:0 2px}
+.tb-btn{padding:5px 10px;border-radius:6px;border:1px solid var(--border2);background:var(--surface2);color:var(--text2);font-size:.8rem;cursor:pointer;font-family:var(--font);transition:all .15s;white-space:nowrap;}
+.tb-btn:hover,.tb-btn.active{background:var(--accent);color:#000;border-color:var(--accent)}
+.tb-select{padding:5px 8px;border-radius:6px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-size:.8rem;font-family:var(--font);cursor:pointer;outline:none;}
+.tb-select option{background:var(--surface2)}
+.tb-color{width:30px;height:30px;border-radius:6px;border:2px solid var(--border2);cursor:pointer;padding:0}
+#editor-header{padding:16px 24px 10px;background:var(--surface);border-bottom:1px solid var(--border);}
+#note-title-input{width:100%;background:transparent;border:none;outline:none;font-family:'Playfair Display',serif;font-size:1.6rem;font-weight:700;color:var(--text);caret-color:var(--accent);}
+#note-title-input::placeholder{color:var(--text3)}
+#note-info{font-size:.75rem;color:var(--text3);margin-top:4px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.save-indicator{padding:2px 10px;border-radius:20px;font-size:.7rem;font-weight:700;background:var(--surface2);color:var(--text3);transition:all .3s;}
+.save-indicator.saving{background:rgba(212,168,67,.15);color:var(--accent)}
+.save-indicator.saved{background:rgba(82,192,122,.15);color:var(--success)}
+#editor-wrap{flex:1;padding:20px 24px;}
+#editor{width:100%;min-height:calc(100vh - 260px);background:transparent;border:none;outline:none;resize:none;font-family:var(--editor-font);font-size:var(--editor-size);color:var(--editor-color);line-height:1.8;caret-color:var(--accent);white-space:pre-wrap;word-wrap:break-word;}
+#editor::selection{background:rgba(212,168,67,.25)}
+.paper-lined #editor-wrap{background:repeating-linear-gradient(transparent,transparent 29px,var(--border) 30px);background-size:100% 30px;background-origin:content-box;padding-top:30px;}
+.paper-grid #editor-wrap{background:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:30px 30px;}
+.paper-newspaper #editor{column-count:2;column-gap:30px;max-width:900px;margin:0 auto;}
+#empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:40px;text-align:center;}
+#empty-state .es-icon{font-size:3.5rem;opacity:.4}
+#empty-state h2{font-family:'Playfair Display',serif;font-size:1.5rem;color:var(--text2)}
+#empty-state p{color:var(--text3);font-size:.9rem;max-width:320px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .2s;}
+.overlay.show{opacity:1;pointer-events:all}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:28px;width:90%;max-width:480px;transform:scale(.95);transition:transform .2s;max-height:85vh;overflow-y:auto;}
+.overlay.show .modal{transform:scale(1)}
+.modal h2{font-family:'Playfair Display',serif;font-size:1.3rem;margin-bottom:18px;color:var(--accent)}
+.modal-close{float:right;background:none;border:none;color:var(--text3);font-size:1.3rem;cursor:pointer;margin-top:-6px}
+.modal label{display:block;font-size:.8rem;font-weight:700;color:var(--text2);margin-bottom:5px;margin-top:14px}
+.modal input,.modal textarea,.modal select{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:9px 12px;color:var(--text);font-size:.88rem;font-family:var(--font);outline:none;transition:border .2s;}
+.modal input:focus,.modal textarea:focus,.modal select:focus{border-color:var(--accent)}
+.modal-btn{padding:10px 22px;border-radius:8px;border:none;font-weight:700;font-size:.88rem;cursor:pointer;font-family:var(--font);transition:all .2s;margin-top:18px;margin-right:8px;}
+.modal-btn.primary{background:var(--accent);color:#000}
+.modal-btn.primary:hover{background:var(--accent2)}
+.modal-btn.secondary{background:var(--surface2);color:var(--text2);border:1px solid var(--border2)}
+.theme-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.theme-swatch{height:48px;border-radius:10px;cursor:pointer;border:3px solid transparent;transition:all .2s;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5);}
+.theme-swatch:hover{transform:scale(1.05)}
+.theme-swatch.active{border-color:var(--accent)}
+#toast{position:fixed;bottom:40px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--surface3);border:1px solid var(--border2);border-radius:10px;padding:10px 22px;font-size:.88rem;font-weight:600;color:var(--text);opacity:0;transition:all .3s;z-index:300;pointer-events:none;white-space:nowrap;}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.about-logo{font-family:'Playfair Display',serif;font-size:2rem;font-weight:900;color:var(--accent);text-align:center;margin-bottom:6px}
+.about-version{text-align:center;color:var(--text3);font-size:.8rem;margin-bottom:18px}
+.about-features{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.about-features li{background:var(--surface2);border-radius:8px;padding:8px 12px;font-size:.8rem;color:var(--text2)}
+.ac-badge{position:fixed;bottom:40px;right:20px;background:var(--surface3);border:1px solid var(--border2);border-radius:8px;padding:6px 12px;font-size:.75rem;color:var(--accent);opacity:0;transition:opacity .3s;pointer-events:none;z-index:50;}
+.ac-badge.show{opacity:1}
+@media(max-width:700px){#sidebar{width:100%;transform:translateX(-100%)}#sidebar.mobile-open{transform:translateX(0)}#main{margin-left:0}#main.full{margin-left:0}.paper-newspaper #editor{column-count:1}}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+#statusbar{position:fixed;bottom:0;left:290px;right:0;height:30px;background:var(--surface);border-top:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:16px;font-size:.72rem;color:var(--text3);z-index:80;transition:left .3s;}
+#statusbar.full{left:0}
+</style>
+</head>
+<body data-theme="dark">
+
+<div id="topbar">
+  <button class="icon-btn" id="sidebarToggle" title="Toggle Sidebar">☰</button>
+  <div class="logo">WOD Notepad<span>World of Discoveries</span></div>
+  <button class="icon-btn" id="btnTheme" title="Themes">🎨</button>
+  <button class="icon-btn" id="btnAbout" title="About">ℹ️</button>
+</div>
+
+<div id="sidebar">
+  <div id="sidebar-header">
+    <input id="search-box" type="text" placeholder="Search notes..." oninput="searchNotes(this.value)">
+    <button class="new-btn" onclick="createNote()">+ New</button>
+  </div>
+  <div id="notes-list"></div>
+</div>
+
+<div id="main">
+  <div id="editor-toolbar">
+    <button class="tb-btn" onclick="fmtWrap('**','**')" title="Bold"><b>B</b></button>
+    <button class="tb-btn" onclick="fmtWrap('_','_')" title="Italic"><i>I</i></button>
+    <button class="tb-btn" onclick="fmtWrap('~~','~~')" title="Strikethrough"><s>S</s></button>
+    <button class="tb-btn" onclick="fmtWrap('`','`')" title="Code">{ }</button>
+    <div class="tb-sep"></div>
+    <select class="tb-select" id="fontFamily" onchange="changeFont(this.value)" title="Font Family">
+      <option value="Nunito">Nunito</option>
+      <option value="Georgia">Georgia</option>
+      <option value="Roboto Mono">Mono</option>
+      <option value="Playfair Display">Playfair</option>
+      <option value="Arial">Arial</option>
+      <option value="Times New Roman">Times</option>
+      <option value="Courier New">Courier</option>
+      <option value="Verdana">Verdana</option>
+    </select>
+    <select class="tb-select" id="fontSize" onchange="changeFontSize(this.value)" title="Font Size">
+      <option value="12">12px</option><option value="13">13px</option>
+      <option value="14">14px</option><option value="15" selected>15px</option>
+      <option value="16">16px</option><option value="18">18px</option>
+      <option value="20">20px</option><option value="24">24px</option>
+      <option value="28">28px</option><option value="32">32px</option>
+    </select>
+    <input type="color" class="tb-color" id="fontColor" value="#f0ede8" onchange="changeFontColor(this.value)" title="Font Color">
+    <div class="tb-sep"></div>
+    <select class="tb-select" id="pageMode" onchange="changePageMode(this.value)" title="Page Style">
+      <option value="normal">📄 Normal</option>
+      <option value="lined">📃 Lined</option>
+      <option value="grid">📊 Grid</option>
+      <option value="newspaper">🗞️ Newspaper</option>
+    </select>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" onclick="shareNote()">📤 Share</button>
+    <button class="tb-btn" onclick="exportNote()">💾 Export</button>
+  </div>
+
+  <div id="editor-header">
+    <input id="note-title-input" type="text" placeholder="Note title..." oninput="onTitleChange(this.value)" autocomplete="off" spellcheck="false">
+    <div id="note-info">
+      <span id="note-date">—</span>
+      <span id="save-indicator" class="save-indicator">No note open</span>
+    </div>
+  </div>
+
+  <div id="editor-wrap">
+    <div id="empty-state">
+      <div class="es-icon">📝</div>
+      <h2>WOD Notepad</h2>
+      <p>Select a note from the sidebar or create a new one to start writing.</p>
+      <button class="new-btn" style="margin-top:8px" onclick="createNote()">+ Create First Note</button>
+    </div>
+    <textarea id="editor" style="display:none" placeholder="Start writing..." oninput="onEditorInput()" spellcheck="false"></textarea>
+  </div>
+</div>
+
+<div id="statusbar">
+  <span id="stat-words">Words: 0</span>
+  <span id="stat-chars">Chars: 0</span>
+  <span id="stat-lines">Lines: 0</span>
+  <span id="stat-reading">Reading: 0 min</span>
+</div>
+
+<div class="ac-badge" id="acBadge">✓ Auto-corrected</div>
+<div id="toast"></div>
+
+<!-- THEME MODAL -->
+<div class="overlay" id="themeOverlay">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('themeOverlay')">✕</button>
+    <h2>🎨 Themes</h2>
+    <div class="theme-grid">
+      <div class="theme-swatch" style="background:#0d0d0d" data-theme="dark" onclick="setTheme('dark')">Dark</div>
+      <div class="theme-swatch" style="background:#f4f1eb;color:#2a2520" data-theme="light" onclick="setTheme('light')">Light</div>
+      <div class="theme-swatch" style="background:#0a1a0f" data-theme="green" onclick="setTheme('green')">Forest</div>
+      <div class="theme-swatch" style="background:#1a1600" data-theme="yellow" onclick="setTheme('yellow')">Gold</div>
+      <div class="theme-swatch" style="background:#050d1a" data-theme="blue" onclick="setTheme('blue')">Ocean</div>
+      <div class="theme-swatch" style="background:#0d0514" data-theme="purple" onclick="setTheme('purple')">Purple</div>
+      <div class="theme-swatch" style="background:#140505" data-theme="red" onclick="setTheme('red')">Ruby</div>
+    </div>
+  </div>
+</div>
+
+<!-- SHARE MODAL -->
+<div class="overlay" id="shareOverlay">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('shareOverlay')">✕</button>
+    <h2>📤 Share Note</h2>
+    <label>Share Link</label>
+    <input id="share-link" readonly onclick="this.select()">
+    <label>Plain Text</label>
+    <textarea id="share-text" style="height:120px;resize:none;margin-top:4px" readonly></textarea>
+    <button class="modal-btn primary" onclick="copyShareLink()">📋 Copy Link</button>
+    <button class="modal-btn secondary" onclick="copyShareText()">📋 Copy Text</button>
+  </div>
+</div>
+
+<!-- ABOUT MODAL -->
+<div class="overlay" id="aboutOverlay">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('aboutOverlay')">✕</button>
+    <div class="about-logo">WOD Notepad</div>
+    <div class="about-version">Version 2.0 · World of Discoveries · by imzeeworld-code</div>
+    <ul class="about-features">
+      <li>🔥 Firebase Sync</li><li>📌 Pin Notes</li>
+      <li>🎨 7 Themes</li><li>✍️ Text Formatting</li>
+      <li>💾 Auto-Save</li><li>🔤 Auto-Correct</li>
+      <li>🔤 Font Control</li><li>📄 Page Styles</li>
+      <li>📤 Share & Export</li><li>🔍 Search Notes</li>
+      <li>📊 Word Count</li><li>📝 Auto-Title</li>
+    </ul>
+    <p style="margin-top:16px;font-size:.78rem;color:var(--text3);text-align:center">
+      All notes stored permanently in Firebase Realtime Database.<br>
+      Persists across devices and sessions.
+    </p>
+  </div>
+</div>
+
+<script>
+const firebaseConfig = { databaseURL: "https://smart-talks-a045c-default-rtdb.firebaseio.com/" };
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const NOTES_REF = db.ref('wod_notepad/notes');
+const PREFS_REF = db.ref('wod_notepad/prefs');
+
+let notes = {}, activeId = null, saveTimer = null, acTimer = null, searchQuery = '', currentTheme = 'dark';
+
+const AC_DICT = {
+  'teh':'the','adn':'and','nad':'and','nto':'not','hte':'the','waht':'what',
+  'recieve':'receive','occured':'occurred','seperate':'separate','definately':'definitely',
+  'accomodate':'accommodate','begining':'beginning','beleive':'believe','freind':'friend',
+  'grammer':'grammar','thier':'their','wierd':'weird','writting':'writing',
+  'reccomend':'recommend','sucessful':'successful','tommorow':'tomorrow','untill':'until',
+  'alot':'a lot','becuase':'because','somthing':'something','i':'I',
+  'im':"I'm",'dont':"don't",'cant':"can't",'wont':"won't",'isnt':"isn't",
+  'wasnt':"wasn't",'didnt':"didn't",'couldnt':"couldn't",'shouldnt':"shouldn't",
+  'wouldnt':"wouldn't",'havent':"haven't",'hasnt':"hasn't",'hadnt':"hadn't",
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadPrefs(); listenNotes();
+  document.getElementById('sidebarToggle').addEventListener('click', toggleSidebar);
+  document.getElementById('btnTheme').addEventListener('click', () => openModal('themeOverlay'));
+  document.getElementById('btnAbout').addEventListener('click', () => openModal('aboutOverlay'));
+  window.addEventListener('resize', handleResize); handleResize();
+});
+
+function handleResize() {
+  const sb = document.getElementById('sidebar'), main = document.getElementById('main'), bar = document.getElementById('statusbar');
+  if (window.innerWidth <= 700) { if (!sb.classList.contains('mobile-open')) { main.classList.add('full'); bar.classList.add('full'); } }
+  else { sb.classList.remove('mobile-open'); if (!sb.classList.contains('hidden')) { main.classList.remove('full'); bar.classList.remove('full'); } }
+}
+
+function loadPrefs() {
+  PREFS_REF.once('value', snap => {
+    const p = snap.val() || {};
+    if (p.theme) setTheme(p.theme, false);
+    if (p.activeId) activeId = p.activeId;
+  });
+}
+function savePrefs() { PREFS_REF.set({ theme: currentTheme, activeId }); }
+
+function listenNotes() {
+  NOTES_REF.on('value', snap => {
+    notes = snap.val() || {};
+    renderNotesList();
+    if (activeId && !notes[activeId]) { activeId = null; showEmpty(); }
+  });
+}
+function saveNoteToFirebase(id, note) { NOTES_REF.child(id).set(note); }
+function deleteNoteFromFirebase(id) { NOTES_REF.child(id).remove(); }
+
+function createNote() {
+  const id = 'note_' + Date.now(), now = new Date().toISOString();
+  const note = { id, title: 'New Note', content: '', created: now, updated: now, pinned: false, font: 'Nunito', fontSize: '15', fontColor: '#f0ede8', pageMode: 'normal' };
+  notes[id] = note; saveNoteToFirebase(id, note); openNote(id); showToast('Note created');
+  if (window.innerWidth <= 700) closeMobileSidebar();
+}
+
+function openNote(id) {
+  if (!notes[id]) return;
+  activeId = id; savePrefs();
+  const note = notes[id];
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('editor').style.display = 'block';
+  document.getElementById('note-title-input').value = note.title;
+  document.getElementById('editor').value = note.content;
+  if (note.font) { document.getElementById('fontFamily').value = note.font; changeFont(note.font, false); }
+  if (note.fontSize) { document.getElementById('fontSize').value = note.fontSize; changeFontSize(note.fontSize, false); }
+  if (note.fontColor) { document.getElementById('fontColor').value = note.fontColor; changeFontColor(note.fontColor, false); }
+  if (note.pageMode) { document.getElementById('pageMode').value = note.pageMode; changePageMode(note.pageMode, false); }
+  updateNoteInfo(note); updateStats(); renderNotesList();
+}
+
+function showEmpty() {
+  document.getElementById('empty-state').style.display = 'flex';
+  document.getElementById('editor').style.display = 'none';
+  document.getElementById('note-title-input').value = '';
+  document.getElementById('note-date').textContent = '—';
+  setSaveIndicator('');
+}
+
+function renderNotesList() {
+  const container = document.getElementById('notes-list');
+  let sorted = Object.values(notes);
+  sorted.sort((a,b) => { if(a.pinned&&!b.pinned)return -1; if(!a.pinned&&b.pinned)return 1; return new Date(b.updated)-new Date(a.updated); });
+  if (searchQuery) { const q=searchQuery.toLowerCase(); sorted=sorted.filter(n=>n.title.toLowerCase().includes(q)||n.content.toLowerCase().includes(q)); }
+  if (!sorted.length) { container.innerHTML=`<div style="text-align:center;padding:30px;color:var(--text3);font-size:.85rem">${searchQuery?'No notes found.':'No notes yet. Create one!'}</div>`; return; }
+  container.innerHTML = sorted.map(n => `
+    <div class="note-item${n.id===activeId?' active':''}${n.pinned?' pinned':''}" onclick="openNote('${n.id}')">
+      <div class="note-title">${escHtml(n.title||'Untitled')}</div>
+      <div class="note-preview">${escHtml((n.content||'').slice(0,80))||'<em style="opacity:.5">Empty note</em>'}</div>
+      <div class="note-meta"><span>${formatDate(n.updated)}</span>${n.pinned?'<span class="note-tag">📌 Pinned</span>':''}<span class="note-tag">${wordCount(n.content||'')}w</span></div>
+      <div class="note-actions">
+        <button class="na-btn" onclick="event.stopPropagation();togglePin('${n.id}')">${n.pinned?'Unpin':'📌 Pin'}</button>
+        <button class="na-btn" onclick="event.stopPropagation();renameNote('${n.id}')">✏️ Rename</button>
+        <button class="na-btn" onclick="event.stopPropagation();shareNoteById('${n.id}')">📤 Share</button>
+        <button class="na-btn danger" onclick="event.stopPropagation();deleteNote('${n.id}')">🗑️ Delete</button>
+      </div>
+    </div>`).join('');
+  if (activeId && notes[activeId] && document.getElementById('editor').style.display==='none') openNote(activeId);
+  else if (!activeId && sorted.length) openNote(sorted[0].id);
+}
+
+function onTitleChange(val) {
+  if (!activeId||!notes[activeId]) return;
+  notes[activeId].title = val||'Untitled'; notes[activeId].updated = new Date().toISOString(); scheduleSave();
+}
+
+function onEditorInput() {
+  if (!activeId||!notes[activeId]) return;
+  const editor = document.getElementById('editor');
+  let content = editor.value;
+  const ac = autoCorrect(content, editor);
+  if (ac.corrected) { editor.value = ac.text; content = ac.text; showACBadge(); }
+  const note = notes[activeId];
+  if (note.title==='New Note'||note.title==='Untitled') {
+    const fl = content.split('\n')[0].trim();
+    if (fl) { note.title = fl.slice(0,60); document.getElementById('note-title-input').value = note.title; }
+  }
+  notes[activeId].content = content; notes[activeId].updated = new Date().toISOString();
+  updateStats(); scheduleSave();
+}
+
+function scheduleSave() {
+  setSaveIndicator('saving'); clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    if (activeId&&notes[activeId]) { saveNoteToFirebase(activeId,notes[activeId]); setSaveIndicator('saved'); renderNotesList(); setTimeout(()=>setSaveIndicator(''),2000); }
+  }, 800);
+}
+
+function setSaveIndicator(state) {
+  const el = document.getElementById('save-indicator');
+  el.className = 'save-indicator'+(state?' '+state:'');
+  el.textContent = state==='saving'?'● Saving...':state==='saved'?'✓ Saved':'No note open';
+}
+
+function autoCorrect(text, editor) {
+  const pos = editor.selectionStart, before = text.slice(0,pos), after = text.slice(pos);
+  const lastChar = before.slice(-1);
+  if (lastChar!==' '&&lastChar!=='\n') return {corrected:false,text};
+  const words = before.trimEnd().split(/\s+/);
+  const lastWord = words[words.length-1];
+  const key = lastWord.toLowerCase().replace(/[^a-z']/g,'');
+  if (AC_DICT[key]) {
+    const correction = AC_DICT[key];
+    const idx = before.lastIndexOf(lastWord);
+    if (idx!==-1) { const nb = before.slice(0,idx)+correction+before.slice(idx+lastWord.length); return {corrected:true,text:nb+after}; }
+  }
+  return {corrected:false,text};
+}
+
+function showACBadge() {
+  const b=document.getElementById('acBadge'); b.classList.add('show');
+  clearTimeout(acTimer); acTimer=setTimeout(()=>b.classList.remove('show'),1500);
+}
+
+function togglePin(id) { if(!notes[id])return; notes[id].pinned=!notes[id].pinned; saveNoteToFirebase(id,notes[id]); showToast(notes[id].pinned?'📌 Pinned':'Unpinned'); }
+function deleteNote(id) { if(!confirm('Delete this note? Cannot be undone.'))return; deleteNoteFromFirebase(id); if(activeId===id){activeId=null;showEmpty();} showToast('🗑️ Deleted'); }
+function renameNote(id) { if(!notes[id])return; const t=prompt('Rename note:',notes[id].title); if(t&&t.trim()){notes[id].title=t.trim();notes[id].updated=new Date().toISOString();if(activeId===id)document.getElementById('note-title-input').value=notes[id].title;saveNoteToFirebase(id,notes[id]);showToast('Renamed');} }
+function searchNotes(q) { searchQuery=q.trim(); renderNotesList(); }
+
+function fmtWrap(pre,suf) {
+  const ed=document.getElementById('editor'); if(ed.style.display==='none')return;
+  const s=ed.selectionStart,e=ed.selectionEnd,v=ed.value;
+  const sel=v.slice(s,e)||'text';
+  ed.value=v.slice(0,s)+pre+sel+suf+v.slice(e);
+  ed.selectionStart=s+pre.length; ed.selectionEnd=s+pre.length+sel.length;
+  ed.focus(); onEditorInput();
+}
+
+function changeFont(val,save=true) { document.getElementById('editor').style.fontFamily=val+',sans-serif'; if(save&&activeId&&notes[activeId]){notes[activeId].font=val;scheduleSave();} }
+function changeFontSize(val,save=true) { document.getElementById('editor').style.fontSize=val+'px'; if(save&&activeId&&notes[activeId]){notes[activeId].fontSize=val;scheduleSave();} }
+function changeFontColor(val,save=true) { document.getElementById('editor').style.color=val; if(save&&activeId&&notes[activeId]){notes[activeId].fontColor=val;scheduleSave();} }
+function changePageMode(val,save=true) {
+  const wrap=document.getElementById('editor-wrap'),ed=document.getElementById('editor');
+  wrap.className=''; ed.className='';
+  if(val==='lined')wrap.classList.add('paper-lined');
+  if(val==='grid')wrap.classList.add('paper-grid');
+  if(val==='newspaper')wrap.classList.add('paper-newspaper');
+  if(save&&activeId&&notes[activeId]){notes[activeId].pageMode=val;scheduleSave();}
+}
+
+function setTheme(theme,saveIt=true) {
+  currentTheme=theme; document.body.setAttribute('data-theme',theme);
+  document.querySelectorAll('.theme-swatch').forEach(el=>el.classList.toggle('active',el.dataset.theme===theme));
+  if(saveIt){savePrefs();showToast('Theme applied');}
+}
+
+function shareNote() { if(!activeId||!notes[activeId]){showToast('No note open');return;} shareNoteById(activeId); }
+function shareNoteById(id) {
+  if(!notes[id])return; const note=notes[id];
+  document.getElementById('share-link').value=location.href.split('?')[0]+'?note='+id;
+  document.getElementById('share-text').value=note.title+'\n'+'─'.repeat(40)+'\n'+note.content;
+  openModal('shareOverlay');
+}
+function copyShareLink() { const el=document.getElementById('share-link');el.select();navigator.clipboard.writeText(el.value).then(()=>showToast('Link copied!')); }
+function copyShareText() { const el=document.getElementById('share-text');el.select();navigator.clipboard.writeText(el.value).then(()=>showToast('Text copied!')); }
+
+function exportNote() {
+  if(!activeId||!notes[activeId]){showToast('No note open');return;}
+  const note=notes[activeId];
+  const blob=new Blob([note.title+'\n'+'='.repeat(50)+'\n'+note.content],{type:'text/plain'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=(note.title||'note').replace(/[^a-z0-9]/gi,'_')+'.txt'; a.click(); showToast('Exported');
+}
+
+function updateStats() {
+  const text=document.getElementById('editor').value||'';
+  const words=text.trim()?text.trim().split(/\s+/).length:0;
+  document.getElementById('stat-words').textContent='Words: '+words;
+  document.getElementById('stat-chars').textContent='Chars: '+text.length;
+  document.getElementById('stat-lines').textContent='Lines: '+text.split('\n').length;
+  document.getElementById('stat-reading').textContent='Reading: '+Math.max(1,Math.round(words/200))+' min';
+}
+function updateNoteInfo(note) { document.getElementById('note-date').textContent='Updated '+formatDate(note.updated); }
+
+function toggleSidebar() {
+  if (window.innerWidth<=700) { const sb=document.getElementById('sidebar'); sb.classList.toggle('mobile-open'); const open=sb.classList.contains('mobile-open'); document.getElementById('main').classList.toggle('full',!open); document.getElementById('statusbar').classList.toggle('full',!open); }
+  else { const sb=document.getElementById('sidebar'); sb.classList.toggle('hidden'); const hidden=sb.classList.contains('hidden'); document.getElementById('main').classList.toggle('full',hidden); document.getElementById('statusbar').classList.toggle('full',hidden); }
+}
+function closeMobileSidebar() { document.getElementById('sidebar').classList.remove('mobile-open'); document.getElementById('main').classList.add('full'); document.getElementById('statusbar').classList.add('full'); }
+
+function openModal(id) { document.getElementById(id).classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+document.querySelectorAll('.overlay').forEach(el=>el.addEventListener('click',e=>{if(e.target===el)closeModal(el.id);}));
+
+function showToast(msg,dur=2000) { const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),dur); }
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function wordCount(s) { return s.trim()?s.trim().split(/\s+/).length:0; }
+function formatDate(iso) { if(!iso)return''; const d=new Date(iso),now=new Date(),diff=(now-d)/1000; if(diff<60)return'just now'; if(diff<3600)return Math.floor(diff/60)+'m ago'; if(diff<86400)return Math.floor(diff/3600)+'h ago'; return d.toLocaleDateString(); }
+
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==='n'){e.preventDefault();createNote();}
+  if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();if(activeId&&notes[activeId]){saveNoteToFirebase(activeId,notes[activeId]);showToast('✓ Saved');}}
+  if((e.ctrlKey||e.metaKey)&&e.key==='b'){e.preventDefault();toggleSidebar();}
+  if(e.key==='Escape'){document.querySelectorAll('.overlay.show').forEach(el=>el.classList.remove('show'));}
+});
+
+const urlParams=new URLSearchParams(location.search),sharedNote=urlParams.get('note');
+if(sharedNote){NOTES_REF.child(sharedNote).once('value',snap=>{if(snap.val()){activeId=sharedNote;openNote(sharedNote);}});}
+</script>
+</body>
+</html>
